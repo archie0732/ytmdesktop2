@@ -1,4 +1,5 @@
 import { createEventCollection, createServiceCollection } from "@main/core/serviceCollection";
+import { attachProcessHealthHandlers } from "@main/handlers/processHealth";
 import { attachQuitHandler } from "@main/handlers/quitHandler";
 import { isAppQuitting } from "@main/handlers/quitPolicy";
 import { attachTrayState } from "@main/handlers/trayState";
@@ -20,6 +21,9 @@ initializeCustomElectronEnvironment();
 const log = logger.child("main");
 
 const runApp = async function () {
+	// Before any window exists, so `web-contents-created` sees every view.
+	attachProcessHealthHandlers();
+
 	const serviceCollection = await createServiceCollection(app),
 		eventCollection = await createEventCollection(app, serviceCollection.getItems());
 
