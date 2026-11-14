@@ -1,4 +1,5 @@
 import { logger } from "@shared/utils/console";
+import { settleWithTimeout } from "@shared/utils/settleWithTimeout";
 import { App } from "electron";
 import { BaseProvider } from "./baseProvider";
 
@@ -50,6 +51,28 @@ export abstract class BaseCollection<T extends CollectionItem> {
 		return await Promise.all(itemsWithMethod.map((x) => Promise.resolve((x as any)[methodName](...args))));
 	}
 
+	/**
+	 * Per-item, time-bound lifecycle run. Unlike `executeMethod`, one provider that
+	 * rejects or never settles cannot stall the whole phase — it is logged by name and
+	 * the rest still complete. Used for teardown, which the quit path awaits.
+	 */
+	protected async executeMethodSettled(methodName: string, timeoutMs: number, ...args: any[]): Promise<void> {
+		const itemsWithMethod = this.items.filter((x) => typeof (x as any)[methodName] === "function");
+		if (itemsWithMethod.length === 0) return;
+
+		await Promise.all(
+			itemsWithMethod.map(async (item) => {
+				const name = item.getName?.() ?? item.eventName ?? "unknown";
+				const outcome = await settleWithTimeout(() => (item as any)[methodName](...args), timeoutMs);
+				if (outcome.status === "failed") {
+					this.logger.error(`${methodName} failed for "${name}"`, outcome.error);
+				} else if (outcome.status === "timeout") {
+					this.logger.error(`${methodName} for "${name}" did not finish within ${timeoutMs}ms — continuing without it`);
+				}
+			}),
+		);
+	}
+
 	getItems(): T[] {
 		return this.items;
 	}
@@ -61,6 +84,11 @@ export abstract class BaseCollection<T extends CollectionItem> {
 			this.logger.error(`Error executing ${event}`, err);
 			throw err;
 		}
+	}
+
+	/** Fault-isolated, time-bound variant of `executeLifecycleEvent`. Never throws. */
+	async executeLifecycleEventSettled(event: LifecycleEvent, timeoutMs: number, ...args: any[]): Promise<void> {
+		await this.executeMethodSettled(event, timeoutMs, ...args);
 	}
 
 	registerWindows(context: any) {

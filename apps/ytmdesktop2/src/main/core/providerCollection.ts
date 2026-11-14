@@ -20,6 +20,15 @@ export class ServiceCollection extends BaseCollection<BaseProvider> {
 		return await this.executeLifecycleEvent(event, this.app);
 	}
 
+	/**
+	 * Teardown variant: each provider gets `timeoutMs` of its own and failures are
+	 * isolated, so a single stuck provider cannot block the quit. Never throws.
+	 */
+	async execSettled(event: LifecycleEvent, timeoutMs: number) {
+		logger.debug(`executing provider event (isolated): "${event}" for ${this.getProviderNames().join(", ")}`);
+		await this.executeLifecycleEventSettled(event, timeoutMs, this.app);
+	}
+
 	getTypedProvider<T extends BaseProviderNames[K], K extends keyof BaseProviderNames & string>(name: K): T {
 		return this.getProvider(name) as T;
 	}
