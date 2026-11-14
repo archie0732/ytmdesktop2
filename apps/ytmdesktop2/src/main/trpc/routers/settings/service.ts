@@ -208,6 +208,11 @@ export default class SettingsProvider extends BaseProvider implements OnDestroy,
 		return this;
 	}
 
+	/**
+	 * Intentionally empty: `createYmlStore` (electron-conf) persists on every `set`, so
+	 * there is nothing to flush. Kept as a no-op because callers — the quit path included —
+	 * still ask for an explicit save, and removing it would read as "settings are lost".
+	 */
 	saveToDrive() {}
 
 	async OnDestroy() {
